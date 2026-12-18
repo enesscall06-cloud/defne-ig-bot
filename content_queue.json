@@ -19,15 +19,5 @@
     "publish_after": "2026-12-25T20:00:00+03:00",
     "media_url": "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/reel_001.mp4",
     "caption": "Plan yoktu ama yine hazırlandım 🌙✨ Bu kombin 10 üzerinden kaç?\n\n#gecekombini #reels #stil #aksam #moda"
-  },
-  {
-    "id": "carousel_001",
-    "type": "CAROUSEL",
-    "publish_after": "2026-12-27T19:30:00+03:00",
-    "media_urls": [
-      "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/c1_1.jpg",
-      "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/c1_2.jpg"
-    ],
-    "caption": "Aynı kombin, iki farklı mod 💫 Hangisi favorin: 1 mi 2 mi?\n\n#kombinonerisi #stil #gunluk #moda"
   }
 ]
