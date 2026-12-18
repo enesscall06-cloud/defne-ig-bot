@@ -1,6 +1,16 @@
 {
-  "published_ids": [],
+  "published_ids": [
+    "post_001"
+  ],
   "skipped_ids": [],
   "failures": {},
-  "history": []
+  "history": [
+    {
+      "id": "post_001",
+      "type": "IMAGE",
+      "media_id": "18106977791454284",
+      "permalink": "https://www.instagram.com/p/DhGFmQYGPI5/",
+      "published_at": "2026-12-18T15:35:19.069569+00:00"
+    }
+  ]
 }
