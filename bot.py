@@ -20,6 +20,7 @@ BASE_URL = f"https://graph.facebook.com/{GRAPH_VERSION}"
 
 IG_USER_ID = (os.getenv("IG_USER_ID") or "").strip()
 IG_ACCESS_TOKEN = (os.getenv("IG_ACCESS_TOKEN") or "").strip()
+DEFAULT_LOCATION_ID = (os.getenv("IG_LOCATION_ID") or "").strip()
 TG_BOT_TOKEN = (os.getenv("TG_BOT_TOKEN") or "").strip()
 TG_CHAT_ID = (os.getenv("TG_CHAT_ID") or "").strip()
 DRY_RUN = (os.getenv("DRY_RUN") or "false").strip().lower() == "true"
@@ -78,6 +79,23 @@ def parse_iso_utc(value: str) -> datetime:
 def is_video_url(url: str) -> bool:
     clean_path = url.split("?", 1)[0].lower()
     return clean_path.endswith(VIDEO_EXTS)
+
+
+def resolve_location_id(item: Dict) -> str:
+    # Gönderide açıkça "location_id": "" veya null verilirse konum ekleme.
+    if "location_id" in item:
+        val = item.get("location_id")
+        return str(val).strip() if val is not None else ""
+    # Alan yazılmadıysa IG_LOCATION_ID secret varsayılanını kullan.
+    return DEFAULT_LOCATION_ID
+
+
+def validate_location_id(location_id: str, context: str) -> None:
+    if location_id and not location_id.isdigit():
+        raise ValueError(
+            f"Geçersiz location_id ({context}): '{location_id}'. "
+            "Facebook Sayfa ID'si sadece rakamlardan oluşmalıdır."
+        )
 
 
 def check_media_url(url: str) -> None:
@@ -143,6 +161,29 @@ def api_get(endpoint: str, params: Dict) -> Dict:
     return resp.json()
 
 
+def create_media_with_location(
+    payload: Dict, location_id: str, post_type: str
+) -> Tuple[str, bool]:
+    data = dict(payload)
+    if location_id:
+        data["location_id"] = location_id
+
+    try:
+        created = api_post(f"{IG_USER_ID}/media", data)
+        return str(created["id"]), bool(location_id)
+    except RuntimeError as exc:
+        err_lower = str(exc).lower()
+        if location_id and (post_type == "REELS" or "location" in err_lower):
+            print(
+                f"[WARN] Meta API '{post_type}' için location_id ({location_id}) kabul etmedi; "
+                f"konumsuz tekrar deneniyor. Detay: {exc}"
+            )
+            data.pop("location_id", None)
+            created = api_post(f"{IG_USER_ID}/media", data)
+            return str(created["id"]), False
+        raise
+
+
 def wait_for_container(container_id: str, max_attempts: int = 20, delay: int = 15) -> None:
     for attempt in range(1, max_attempts + 1):
         data = api_get(
@@ -178,26 +219,38 @@ def publish_container(container_id: str) -> Tuple[str, str]:
     return media_id, permalink
 
 
-def publish_item(item: Dict) -> Tuple[str, str]:
+def publish_item(item: Dict) -> Tuple[str, str, str, str]:
     post_type = item["type"].upper().strip()
     caption = (item.get("caption") or "").strip()
+    location_id = resolve_location_id(item)
+    item_id = item.get("id", "bilinmiyor")
+    validate_location_id(location_id, item_id)
 
     if post_type == "IMAGE":
-        created = api_post(
-            f"{IG_USER_ID}/media",
+        cid, loc_sent = create_media_with_location(
             {
                 "image_url": item["media_url"].strip(),
                 "caption": caption,
                 "access_token": IG_ACCESS_TOKEN,
             },
+            location_id,
+            post_type,
         )
-        cid = str(created["id"])
         wait_for_container(cid, max_attempts=6, delay=5)
-        return publish_container(cid)
+        media_id, permalink = publish_container(cid)
+        if location_id and loc_sent:
+            return media_id, permalink, location_id, f"Konum ID gönderildi: {location_id}"
+        if location_id and not loc_sent:
+            return (
+                media_id,
+                permalink,
+                "",
+                "Konum API tarafından kabul edilmedi, konumsuz paylaşıldı (uygulamadan elle ekleyebilirsin).",
+            )
+        return media_id, permalink, "", ""
 
     if post_type == "REELS":
-        created = api_post(
-            f"{IG_USER_ID}/media",
+        cid, loc_sent = create_media_with_location(
             {
                 "media_type": "REELS",
                 "video_url": item["media_url"].strip(),
@@ -205,10 +258,26 @@ def publish_item(item: Dict) -> Tuple[str, str]:
                 "share_to_feed": "true",
                 "access_token": IG_ACCESS_TOKEN,
             },
+            location_id,
+            post_type,
         )
-        cid = str(created["id"])
         wait_for_container(cid, max_attempts=20, delay=15)
-        return publish_container(cid)
+        media_id, permalink = publish_container(cid)
+        if location_id and loc_sent:
+            return (
+                media_id,
+                permalink,
+                location_id,
+                f"Konum ID gönderildi: {location_id} (Reels'te görünmüyorsa uygulamadan elle ekle).",
+            )
+        if location_id and not loc_sent:
+            return (
+                media_id,
+                permalink,
+                "",
+                "Reels'te API konum kabul etmedi, konumsuz paylaşıldı (uygulamadan Ankara ekleyebilirsin).",
+            )
+        return media_id, permalink, "", ""
 
     if post_type == "STORY_IMAGE":
         created = api_post(
@@ -221,7 +290,13 @@ def publish_item(item: Dict) -> Tuple[str, str]:
         )
         cid = str(created["id"])
         wait_for_container(cid, max_attempts=6, delay=5)
-        return publish_container(cid)
+        media_id, permalink = publish_container(cid)
+        note = (
+            "Story'de API konum etiketi desteklenmez (gerekirse telefondan ekle)."
+            if item.get("location_id")
+            else ""
+        )
+        return media_id, permalink, "", note
 
     if post_type == "STORY_VIDEO":
         created = api_post(
@@ -234,7 +309,13 @@ def publish_item(item: Dict) -> Tuple[str, str]:
         )
         cid = str(created["id"])
         wait_for_container(cid, max_attempts=20, delay=15)
-        return publish_container(cid)
+        media_id, permalink = publish_container(cid)
+        note = (
+            "Story'de API konum etiketi desteklenmez (gerekirse telefondan ekle)."
+            if item.get("location_id")
+            else ""
+        )
+        return media_id, permalink, "", note
 
     if post_type == "CAROUSEL":
         child_ids: List[str] = []
@@ -261,18 +342,28 @@ def publish_item(item: Dict) -> Tuple[str, str]:
             wait_for_container(child_id, max_attempts=attempts, delay=delay)
             child_ids.append(child_id)
 
-        parent = api_post(
-            f"{IG_USER_ID}/media",
+        parent_id, loc_sent = create_media_with_location(
             {
                 "media_type": "CAROUSEL",
                 "children": ",".join(child_ids),
                 "caption": caption,
                 "access_token": IG_ACCESS_TOKEN,
             },
+            location_id,
+            post_type,
         )
-        parent_id = str(parent["id"])
         wait_for_container(parent_id, max_attempts=10, delay=5)
-        return publish_container(parent_id)
+        media_id, permalink = publish_container(parent_id)
+        if location_id and loc_sent:
+            return media_id, permalink, location_id, f"Konum ID gönderildi: {location_id}"
+        if location_id and not loc_sent:
+            return (
+                media_id,
+                permalink,
+                "",
+                "Konum API tarafından kabul edilmedi, konumsuz paylaşıldı (uygulamadan elle ekleyebilirsin).",
+            )
+        return media_id, permalink, "", ""
 
     raise ValueError(f"Desteklenmeyen tip: {post_type}")
 
@@ -325,7 +416,10 @@ def verify_ig_credentials() -> None:
 
 def main() -> None:
     now_utc = datetime.now(timezone.utc)
-    print(f"[START] {now_utc.isoformat()} | Graph={GRAPH_VERSION} | DRY_RUN={DRY_RUN}")
+    print(
+        f"[START] {now_utc.isoformat()} | Graph={GRAPH_VERSION} | "
+        f"DRY_RUN={DRY_RUN} | DEFAULT_LOC={DEFAULT_LOCATION_ID or 'yok'}"
+    )
 
     if not QUEUE_FILE.exists():
         raise FileNotFoundError(f"{QUEUE_FILE} bulunamadı.")
@@ -337,12 +431,15 @@ def main() -> None:
     state = load_state()
 
     if DRY_RUN:
-        print("[DRY_RUN] Tüm kuyruk URL/şema kontrolünden geçiriliyor...")
+        print("[DRY_RUN] Tüm kuyruk URL/şema/konum kontrolünden geçiriliyor...")
+        validate_location_id(DEFAULT_LOCATION_ID, "IG_LOCATION_ID secret")
         for item in queue:
             iid = item.get("id", "bilinmiyor")
             validate_item_media(item)
+            loc_id = resolve_location_id(item)
+            validate_location_id(loc_id, iid)
             parse_iso_utc(item["publish_after"])
-            print(f"  [OK] {iid} ({item.get('type')})")
+            print(f"  [OK] {iid} ({item.get('type')}) | location_id={loc_id or 'yok'}")
 
         if IG_USER_ID and IG_ACCESS_TOKEN:
             verify_ig_credentials()
@@ -364,7 +461,7 @@ def main() -> None:
 
     try:
         validate_item_media(target)
-        media_id, permalink = publish_item(target)
+        media_id, permalink, applied_loc, location_note = publish_item(target)
 
         state["published_ids"].append(item_id)
         state["failures"].pop(item_id, None)
@@ -374,12 +471,16 @@ def main() -> None:
                 "type": target.get("type"),
                 "media_id": media_id,
                 "permalink": permalink,
+                "location_id": applied_loc,
+                "location_note": location_note,
                 "published_at": datetime.now(timezone.utc).isoformat(),
             }
         )
         save_json(STATE_FILE, state)
 
         msg = f"✅ [Defne IG] Yayınlandı: {item_id} ({target.get('type')})\nID: {media_id}"
+        if location_note:
+            msg += f"\n📍 {location_note}"
         if permalink:
             msg += f"\n{permalink}"
         print(msg)
