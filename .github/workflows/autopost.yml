@@ -1,0 +1,76 @@
+name: Defne IG Auto Poster
+
+on:
+  schedule:
+    # UTC saatleri (Türkiye UTC+3'tür)
+    # 07:30 UTC = 10:30 TRT (Sabah story)
+    # 12:30 UTC = 15:30 TRT (Öğlen story / telafi)
+    # 16:30 UTC = 19:30 TRT (Akşam post/reels)
+    # 17:30 UTC = 20:30 TRT (Akşam story / telafi)
+    - cron: '30 7,12,16,17 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test modu (true = paylaşmadan sadece URL/token kontrolü yap)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      force_post_id:
+        description: 'Opsiyonel: Belirli ID hemen paylaşılsın (örn: post_001)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: defne-ig-bot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Repo dosyalarını indir
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Python 3.11 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Bağımlılıkları yükle
+        run: pip install -r requirements.txt
+
+      - name: Botu çalıştır
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_GRAPH_VERSION: ${{ secrets.IG_GRAPH_VERSION }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
+          FORCE_POST_ID: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_post_id || '' }}
+        run: python bot.py
+
+      - name: state.json değişikliklerini kaydet
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update published state [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          else
+            echo "Degisiklik yok, commit atlandi."
+          fi
