@@ -1,9 +1,37 @@
 [
   {
-    "id": "post_001",
+    "id": "story_006",
+    "type": "STORY_IMAGE",
+    "publish_after": "2026-12-21T10:00:00+03:00",
+    "media_url": "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/story_006.jpg",
+    "caption": ""
+  },
+  {
+    "id": "story_007",
+    "type": "STORY_IMAGE",
+    "publish_after": "2026-12-21T22:00:00+03:00",
+    "media_url": "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/story_007.jpg",
+    "caption": ""
+  },
+  {
+    "id": "post_002",
     "type": "IMAGE",
-    "publish_after": "2026-12-23T19:30:00+03:00",
-    "media_url": "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/post_001.jpeg",
-    "caption": "Güneş varken dışarı çıkmamak olmaz ☕✨ Bugünün favorisi kahve mi, yürüyüş mü?\n\n#lifestyle #kombin #gunlukstil #kahvekeyfi #moda"
+    "publish_after": "2026-12-24T19:30:00+03:00",
+    "media_url": "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/post_002.jpg",
+    "caption": "Ankara akşamları kahve + kısa yürüyüş ☕✨\n\n#ankara #cankaya #lifestyle #gunlukstil"
+  },
+  {
+    "id": "reels_001",
+    "type": "REELS",
+    "publish_after": "2026-12-27T20:00:00+03:00",
+    "media_url": "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/reels_001.mp4",
+    "caption": "Hafta sonu özeti 🎬\n\n#ankara #reels #lifestyle"
+  },
+  {
+    "id": "post_003",
+    "type": "IMAGE",
+    "publish_after": "2026-12-28T19:30:00+03:00",
+    "media_url": "https://raw.githubusercontent.com/enesscall06-cloud/defne-ig-bot/main/assets/post_003.jpg",
+    "caption": "Yeni haftaya temiz başlangıç 🖤\n\n#ankara #kombin #lifestyle"
   }
 ]
