@@ -2,15 +2,15 @@ name: Defne IG Auto Poster
 
 on:
   schedule:
-    # UTC saatleri (Türkiye kalıcı olarak UTC+3'tür)
-    # 07:15 UTC = 10:15 TRT (Sabah story -> publish_after: 10:00+03:00)
-    # 16:15 UTC = 19:15 TRT (Akşam Feed/Reels için hazır slot)
-    # 19:15 UTC = 22:15 TRT (Gece story -> publish_after: 22:00+03:00)
-    - cron: '15 7,16,19 * * *'
+    # UTC saatleri (Türkiye kalıcı UTC+3)
+    # 07:15 UTC = 10:15 TRT | 08:15 UTC = 11:15 TRT (Sabah Story + telafi)
+    # 16:15 UTC = 19:15 TRT | 17:15 UTC = 20:15 TRT (Feed Post / Reels slotları)
+    # 19:15 UTC = 22:15 TRT | 20:15 UTC = 23:15 TRT (Gece Story + telafi)
+    - cron: '15 7,8,16,17,19,20 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Test modu (true = paylaşmadan sadece URL/token kontrolü yap)'
+        description: 'Test modu (true = paylaşmadan kontrol)'
         required: false
         default: 'true'
         type: choice
@@ -18,7 +18,7 @@ on:
           - 'true'
           - 'false'
       force_post_id:
-        description: 'Opsiyonel: Belirli ID hemen paylaşılsın (örn: story_001)'
+        description: 'Opsiyonel: Belirli ID hemen paylaşılsın'
         required: false
         default: ''
         type: string
@@ -53,7 +53,6 @@ jobs:
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_LOCATION_ID: ${{ secrets.IG_LOCATION_ID }}
           IG_GRAPH_VERSION: ${{ secrets.IG_GRAPH_VERSION }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
